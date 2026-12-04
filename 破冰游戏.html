@@ -42,6 +42,12 @@
         .student-item:hover{background:#eef6ff;}
     </style>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+    // 主 CDN 失败时自动切换备用 CDN；两者都失败则降级为 CSV 导入
+    if (typeof XLSX === "undefined") {
+        document.write('<script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');
+    }
+    </script>
 </head>
 <body>
     <h1>开学第一课·破冰游戏</h1>
@@ -59,6 +65,7 @@
         <div class="card">
             <h2>🎮猜数字交互面板</h2>
             <div class="info-line">当前第 <span id="studentIndex">1</span> 位同学</div>
+            <div class="info-line">当前搜索区间：<span id="low">1</span> ～ <span id="high">2029</span></div>
 
             <div class="input-wrap">
                 <label>请猜数字：</label>
@@ -284,6 +291,7 @@ const MAX_PASS = 2;        // 猜中同学最多换题两次
 //叙事记录：每条 {group,number,student,content,answer}
 let hitRecords = [];
 let currentRecord = null;
+let guessLocked = false; // 猜中后的动画期内锁定，防止同一数字被重复猜中
 
 //渲染学生名单
 function renderStudentList(){
@@ -292,6 +300,7 @@ function renderStudentList(){
     studentData.forEach(s=>{
         const div = document.createElement("div");
         div.className = "student-item";
+        div.dataset.name = s.name; // 用数据属性精确匹配，避免子串误高亮
         div.innerText = `${s.sid}｜${s.name}｜${s.major}`;
         // 点击名单条目：猜中时高亮该同学并在日志区公布“猜中第XX/XX个数字”
         div.onclick = function(){
@@ -327,13 +336,37 @@ function importStudents(input){
 }
 
 function parseCsvText(text){
-    return text.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/[，,\t]/).map(c=>c.trim()));
+    // 支持中英文逗号/制表符分隔，并正确处理引号内的分隔符
+    const rows = [];
+    let row = [], field = "", inQuotes = false;
+    for(let i = 0; i < text.length; i++){
+        const c = text[i];
+        if(inQuotes){
+            if(c === '"'){
+                if(text[i+1] === '"'){ field += '"'; i++; }
+                else inQuotes = false;
+            }else field += c;
+        }else{
+            if(c === '"') inQuotes = true;
+            else if(c === ',' || c === '，' || c === '\t'){
+                row.push(field.trim()); field = "";
+            }else if(c === '\n'){
+                row.push(field.trim()); field = "";
+                if(row.some(x=>x)) rows.push(row);
+                row = [];
+            }else if(c !== '\r') field += c;
+        }
+    }
+    row.push(field.trim());
+    if(row.some(x=>x)) rows.push(row);
+    return rows;
 }
 
 //把表格行写入学生名单：列顺序为 学号/姓名/专业，自动跳过含“姓名”的表头行
 function applyImportedRows(rows){
-    const body = rows.filter(r=>r.some(c=>String(c).trim()))
-                     .filter((r,i)=>!(i===0 && r.join("").includes("姓名")));
+    const body = rows.filter(r=>r.some(c=>String(c).trim()));
+    // 跳过表头行，即使首行为空行也能正确识别
+    if(body.length && /学号|姓名|专业|\bsid\b|\bname\b|\bmajor\b/i.test(body[0].join(""))) body.shift();
     const imported = body.map(r=>({sid:String(r[0]??""), name:String(r[1]??r[0]??""), major:String(r[2]??"")}))
                          .filter(s=>s.name);
     if(!imported.length){
@@ -350,7 +383,7 @@ function highlightStudent(name){
     const items = document.querySelectorAll(".student-item");
     items.forEach(el=>{
         el.classList.remove("highlight");
-        if(el.innerText.includes(name)){
+        if(el.dataset.name === name){ // 精确匹配："王宇"不再误高亮"王宇轩"
             el.classList.add("highlight");
             el.scrollIntoView({behavior:"smooth",block:"nearest"});
         }
@@ -371,6 +404,8 @@ function nextTarget(){
         batchIdx++;
         if(batchIdx >= batches.length){
             addLog("🏁本轮游戏结束");
+            renderFinalPanel();
+            document.getElementById("finalPanel").style.display = "block"; // 结束后显示各组汇总
             return;
         }
         // 猜中时区间已重置为预设总区间，进入下一组直接沿用即可
@@ -488,6 +523,7 @@ function addPresetRow(){
 
 //提交回答
 function submitAnswer(){
+    if(!hitPending){ alert("请先猜中数字，再提交回答"); return; }
     const v = document.getElementById("answerInput").value.trim();
     if(!v){ alert("请先填写同学的回答"); return; }
     if(currentRecord) currentRecord.answer = v;
@@ -559,6 +595,7 @@ function renderFinalPanel(){
 }
 
 function submitUserGuess(){
+    if(guessLocked) return; // 猜中后的动画期内锁定，防止同一数字被重复猜中
     // 猜中数字的同学必须先回答问题并提交，才可继续抽奖
     if(currentRecord && !currentRecord.answer){
         alert("请输入问题答案后继续抽奖");
@@ -566,8 +603,9 @@ function submitUserGuess(){
     }
     const val = document.getElementById("userGuessInput").value.trim();
     const num = parseInt(val,10);
-    if(isNaN(num) || num<rangeLow || num>rangeHigh){
-        alert(`请输入${rangeLow}‑${rangeHigh}之间的有效数字`);
+    // 按当前搜索区间校验，避免猜出区间外的数导致区间被错误扩大
+    if(isNaN(num) || num<low || num>high){
+        alert(`请输入${low}-${high}之间的有效数字`);
         return;
     }
     hitPending = false; // 新一轮报数，上一轮的“待公布中奖同学”状态结束
@@ -603,7 +641,11 @@ function submitUserGuess(){
         getRandomMixQuestion();
 
         targetList.shift();
+        // 立即同步到下一目标并上锁，杜绝 1.2 秒动画期内的重复猜中
+        currentTarget = targetList.length ? targetList[0] : null;
+        guessLocked = true;
         setTimeout(()=>{
+            guessLocked = false;
             studentCounter++;
             nextTarget();
             updateRangeUi();
@@ -634,6 +676,7 @@ function startFreshGame(){
     passCount = 0;
     hitRecords = [];
     currentRecord = null;
+    guessLocked = false;
     document.getElementById("answerInput").value="";
     document.getElementById("logBox").textContent="";
     addLog(`🎯本轮游戏开始｜预设区间：[${rangeLow}, ${rangeHigh}]，共 ${batches.length} 组 ${batches.reduce((s,b)=>s+b.nums.length,0)} 个数字`);

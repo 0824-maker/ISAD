@@ -3,10 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=html%E6%95%99%E6%9D%90/index.html">
-  <title>《信息系统分析与设计》数字教材</title>
+  <title>《信息系统分析与设计》课程资源</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",sans-serif;}
+    body{
+      background:#f4f7fb;color:#222;line-height:1.7;padding:48px 20px;
+      min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    }
+    h1{color:#2c4b80;font-size:30px;margin-bottom:8px;text-align:center;}
+    .sub{color:#64748b;text-align:center;margin-bottom:38px;font-size:15px;}
+    .cards{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+      gap:24px;max-width:880px;width:100%;
+    }
+    .card{
+      background:#fff;border-radius:16px;padding:32px;
+      box-shadow:0 4px 18px rgba(0,0,0,.08);text-decoration:none;color:inherit;
+      transition:transform .2s,box-shadow .2s,border-color .2s;border:2px solid transparent;
+    }
+    .card:hover{
+      transform:translateY(-4px);box-shadow:0 8px 28px rgba(44,75,128,.18);border-color:#cbd5e1;
+    }
+    .icon{font-size:44px;margin-bottom:14px;}
+    .card h2{font-size:22px;color:#2c4b80;margin-bottom:10px;}
+    .card p{color:#555;font-size:15px;}
+    .tag{
+      display:inline-block;margin-top:18px;background:#e8f0fe;color:#2c4b80;
+      padding:5px 14px;border-radius:20px;font-size:13px;
+    }
+    footer{margin-top:52px;color:#94a3b8;font-size:13px;text-align:center;}
+  </style>
 </head>
 <body>
-  <p>正在打开数字教材；如果没有自动跳转，请<a href="html%E6%95%99%E6%9D%90/index.html">点击这里</a>。</p>
+  <h1>《信息系统分析与设计》课程资源</h1>
+  <p class="sub">苏州大学 · 信息资源管理专业</p>
+
+  <div class="cards">
+    <a class="card" href="html%E6%95%99%E6%9D%90/index.html">
+      <div class="icon">📖</div>
+      <h2>数字教材</h2>
+      <p>课程章节正文、互动练习、案例库与附录资源，按章节顺序学习。</p>
+      <span class="tag">进入教材 →</span>
+    </a>
+    <a class="card" href="%E7%A0%B4%E5%86%B0%E6%B8%B8%E6%88%8F.html">
+      <div class="icon">🎮</div>
+      <h2>破冰游戏</h2>
+      <p>开学第一课猜数字破冰：依次报数、真心话、大冒险与各组汇总。</p>
+      <span class="tag">开始游戏 →</span>
+    </a>
+  </div>
+
+  <footer>基于 GitHub Pages 发布 · 推送到 main 分支后自动更新</footer>
 </body>
 </html>
